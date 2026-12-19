@@ -2,6 +2,25 @@
 import Sortable from "sortablejs";
 
 $(function(){
+	// Preview dropdown of the editor header
+	$('body').on('click','.wem_nm__preview__toggle',function(e){
+		e.preventDefault();
+		$(this).closest('.wem_nm__preview').toggleClass('open');
+	});
+	$(document).on('click',function(e){
+		if (!$(e.target).closest('.wem_nm__preview').length)
+			$('.wem_nm__preview').removeClass('open');
+	}).on('keydown',function(e){
+		if (e.key === 'Escape')
+			$('.wem_nm__preview').removeClass('open');
+	});
+	$('body').on('click','.wem_nm__preview__target',function(e){
+		e.preventDefault();
+		var $device = $(this).closest('.wem_nm__preview').find('input[name="preview_device"]:checked');
+		// one window per device, so switching device does not reuse a window of the other size
+		window.open(this.href,'nm_preview_'+$device.val(),'menubar=no,status=no,scrollbars=yes,width='+$device.attr('data-width')+',height='+Math.round(screen.availHeight*0.9));
+	});
+
 	$('body').on('click','.list__action[data-ajax]',function(e){
 		e.preventDefault();
 		var button = $(this);
