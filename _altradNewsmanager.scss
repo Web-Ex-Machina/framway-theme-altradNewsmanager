@@ -446,6 +446,7 @@ textarea.tinymce{display: none;}
   .grid-settings{display: flex; align-items: center; gap: 0.5rem; margin-right: 0.5rem;
     select, input{margin-bottom: 0; width: auto; font-size: 0.85em; padding-top: 0.25rem; padding-bottom: 0.25rem;}
     select{max-width: 4.5em;}
+    .select2FW-wrapper{min-width: 4.5em; margin-bottom: 0;}
     input{max-width: 10em;}
   }
   .action{opacity: 0.6; font-size: 25px; cursor: pointer; min-width: 1em; transition: opacity 0.4s; padding: 0 0.5rem;

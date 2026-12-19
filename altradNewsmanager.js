@@ -157,7 +157,7 @@ app.setupVB = function(){
 		refreshGrid($grid);
 	});
 
-	$('body').on('change','.wem_nm__vb__item .grid-span',function(e){
+	$('body').on('change','.wem_nm__vb__item select.grid-span',function(e){
 		var $item = $(this).closest('.wem_nm__vb__item');
 		$item.attr('data-span',$(this).val());
 		refreshGrid($item.parent().closest('.wem_nm__vb__item.columns'));
@@ -275,6 +275,8 @@ app.setupVB = function(){
 			$settings.append($('<select class="grid-span"></select>').attr('title',$('#gridSpan').text()));
 			$settings.append($('<input type="text" class="grid-classes">').attr('placeholder',$('#gridClasses').text()).attr('title',$('#gridClasses').text()));
 			$header.children('.action').first().before($settings);
+			if ($.fn.select2FW)
+				$settings.find('select.grid-span').select2FW();
 		}
 		$item.attr('data-span',parseInt(span) || 1);
 		$header.find('.grid-classes').val(classes || '');
@@ -287,9 +289,10 @@ app.setupVB = function(){
 			var $item = $(this);
 			var span = Math.max(1,Math.min(nbcols,parseInt($item.attr('data-span')) || 1));
 			$item.attr('data-span',span);
-			var $select = $item.children('.wem_nm__vb__item__header').find('.grid-span').empty();
+			var $select = $item.children('.wem_nm__vb__item__header').find('select.grid-span').empty();
 			for (var i = 1; i <= nbcols; i++)
 				$select.append($('<option></option>').val(i).text(i).prop('selected',i == span));
+			$select.trigger('change.select2');
 			$item.removeClass(function(i,c){return (c.match(/(^|\s)cols-span-\S+/g) || []).join(' ');})
 				.addClass('cols-span-'+span+' cols-span-md-'+Math.min(span,2)+' cols-span-sm-1');
 		});
