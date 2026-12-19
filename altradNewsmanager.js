@@ -144,14 +144,28 @@ app.setupVB = function(){
 		$(this).addClass('replace');
 	});
 
-	$('body').on('change','.wem_nm__vb__item.columns .wem_nm__vb__item__header select',function(e){
+	$('body').on('change','.wem_nm__vb__item.columns>.wem_nm__vb__item__header select',function(e){
+		var $grid = $(this).closest('.wem_nm__vb__item.columns');
+		var nbcols = parseInt($(this).val()) || 2;
+		$grid.attr('data-nbCols',nbcols);
+		// add the missing cells, remove only the empty ones in surplus
+		var nbCells = $grid.children('.wem_nm__vb__item').length;
+		for (var i = nbCells; i < nbcols; i++)
+			addGridCell($grid);
+		if (nbCells > nbcols)
+			$($grid.children('.wem_nm__vb__item.empty').get().reverse().slice(0, nbCells - nbcols)).remove();
+		refreshGrid($grid);
+	});
+
+	$('body').on('change','.wem_nm__vb__item select.grid-span',function(e){
 		var $item = $(this).closest('.wem_nm__vb__item');
-		$item.attr('data-nbCols',$(this).val());
-		if ($item.find('.wem_nm__vb__item').length < $(this).val())
-			$item.append($('<div class="wrapper--trash"></div>').html('<div class="wem_nm__vb__item empty" data-modal="modal_select_content"></div>'.repeat($(this).val() - $item.find('.wem_nm__vb__item').length)))
-		if ($item.find('.wem_nm__vb__item').length > $(this).val())
-			$item.find('.wem_nm__vb__item').slice($(this).val() - $item.find('.wem_nm__vb__item').length).remove();
-		$('.wem_nm__vb__item').unwrap('.wrapper--trash');
+		$item.attr('data-span',$(this).val());
+		refreshGrid($item.parent().closest('.wem_nm__vb__item.columns'));
+	});
+
+	$('body').on('click','.wem_nm__vb__grid-add',function(e){
+		e.preventDefault();
+		addGridCell($(this).closest('.wem_nm__vb__item.columns'));
 	});
 
 	$('body').on('click','.wem_nm__vb__item__header .action.delete',function(e){
@@ -188,14 +202,13 @@ app.setupVB = function(){
 
 		var $newEl = $('.wem_nm__vb__sampler .wem_nm__vb__item.'+typeEl).clone();
 		if (typeEl == 'columns'){
-			var nbcols = 2;
-			if (typeof data.columns !== 'undefined')
-				nbcols = data.columns.all;
+			var nbcols = parseInt(typeof data.columns === 'object' ? data.columns.all : data.columns) || 2;
 			var $select = $newEl.find('select')
 			$select.attr('id',utils.uniqid());
 			$select.val(nbcols);
 			$newEl.attr('data-nbCols',nbcols);
 			$newEl.append('<div class="wem_nm__vb__item empty" data-modal="modal_select_content"></div>'.repeat(nbcols));
+			$newEl.append($('<button type="button" class="wem_nm__vb__grid-add btn-sm"></button>').text($('#addGridCell').text()));
 			setColumnsGrid($newEl.get(0))
 		}
 		// console.log($newEl);
@@ -226,7 +239,63 @@ app.setupVB = function(){
 		$('.wem_nm__vb__item').unwrap('.wrapper--trash');
 		$('.wrapper--trash').remove();
 		$('.wem_nm__modal--addContent').modalFW('get').close();
+
+		var $grid = $newEl.parent().closest('.wem_nm__vb__item.columns');
+		if ($grid.length) {
+			setGridItem($newEl, data.span, data.classes);
+			refreshGrid($grid);
+		}
+
+		if (typeEl == 'columns' && Array.isArray(data.items)) {
+			data.items.forEach(function(itemData){
+				if (!$newEl.children('.wem_nm__vb__item.empty').length)
+					addGridCell($newEl);
+				$('.wem_nm__vb__item.empty').removeClass('replace');
+				$newEl.children('.wem_nm__vb__item.empty').first().addClass('replace');
+				addNewElement(itemData.type,itemData);
+			});
+		}
 		return $newEl;
+	}
+
+	var addGridCell = function($grid){
+		var $cell = $('<div class="wem_nm__vb__item empty" data-modal="modal_select_content"></div>');
+		var $button = $grid.children('.wem_nm__vb__grid-add');
+		if ($button.length)
+			$button.before($cell);
+		else
+			$grid.append($cell);
+	}
+
+	// adds the span and classes settings to an item placed in a grid
+	var setGridItem = function($item,span,classes){
+		var $header = $item.children('.wem_nm__vb__item__header');
+		if (!$header.children('.grid-settings').length) {
+			var $settings = $('<div class="grid-settings"></div>');
+			$settings.append($('<select class="grid-span"></select>').attr('title',$('#gridSpan').text()));
+			$settings.append($('<input type="text" class="grid-classes">').attr('placeholder',$('#gridClasses').text()).attr('title',$('#gridClasses').text()));
+			$header.children('.action').first().before($settings);
+			if ($.fn.select2FW)
+				$settings.find('select.grid-span').select2FW();
+		}
+		$item.attr('data-span',parseInt(span) || 1);
+		$header.find('.grid-classes').val(classes || '');
+	}
+
+	// keeps the items spans within the grid columns, and displays them like on the website
+	var refreshGrid = function($grid){
+		var nbcols = parseInt($grid.attr('data-nbcols')) || 2;
+		$grid.children('.wem_nm__vb__item').not('.empty').each(function(){
+			var $item = $(this);
+			var span = Math.max(1,Math.min(nbcols,parseInt($item.attr('data-span')) || 1));
+			$item.attr('data-span',span);
+			var $select = $item.children('.wem_nm__vb__item__header').find('select.grid-span').empty();
+			for (var i = 1; i <= nbcols; i++)
+				$select.append($('<option></option>').val(i).text(i).prop('selected',i == span));
+			$select.trigger('change.select2');
+			$item.removeClass(function(i,c){return (c.match(/(^|\s)cols-span-\S+/g) || []).join(' ');})
+				.addClass('cols-span-'+span+' cols-span-md-'+Math.min(span,2)+' cols-span-sm-1');
+		});
 	}
 
 	var setColumnsGrid = function(el){
@@ -273,7 +342,8 @@ app.setupVB = function(){
 		var $el = $(this);
 		var data = $el.data();
 		$el.remove();
-		$('.wem_nm__vb .wem_nm__vb__item.empty').first().addClass('replace');
+		$('.wem_nm__vb__item.empty').removeClass('replace');
+		$('.wem_nm__vb>.wem_nm__vb__item.empty').first().addClass('replace');
 		var $newEl = addNewElement(data.type,data);
 	});
 	$('.wem_nm__vb__item.placeholder').toggleClass('empty placeholder');
@@ -419,31 +489,34 @@ app.setupSections = function(){
         		    		fields[this.name] = '';
        				}
         		});
+       			var getItemData = function($item){
+       				var data = {type: $item.attr('data-content') };
+        			$item.find('input,select,textarea').filter('[id*=field_]').each(function(f,field){
+        				if ($(field).val())
+        					data[$(field).attr('id').split('_')[1]] = $(field).val();
+        				if ($(field).hasClass('fileUploader') && $(field).siblings('.fileUploader__input').val())
+        					data.image = $(field).siblings('.fileUploader__input').val();
+        			});
+        			return data;
+       			}
        			var content = [];
-        		$('.wem_nm__vb .wem_nm__vb__item').each(function(i,item){
-        			content[i] = {type: $(item).attr('data-content') };
-    				if ($(item).hasClass('empty') && $(item).closest('.wem_nm__vb__item.columns').length)
-    					content[i] = {type: 'html', html:'<div></div>'}
-    				if (content[i].type != 'columns'){
-	        			$(item).find('input,select,textarea').filter('[id*=field_]').each(function(f,field){
-	        				if ($(field).val())
-	        					content[i][$(field).attr('id').split('_')[1]] = $(field).val();
-	        				if ($(field).hasClass('fileUploader') && $(field).siblings('.fileUploader__input').val())
-	        					content[i].image = $(field).siblings('.fileUploader__input').val();
-	        			});
-    				} else {
-    					if ($(item).children('input[id*=field_id]').val())
-    						content[i].id = $(item).children('input[id*=field_id]').val();
-    					var nbcols = parseInt($(item).attr('data-nbcols'));
-    					content[i].columns = {
-    						all : nbcols,
-    						lg	: nbcols>2? ((Math.ceil(nbcols/2)+1)	> 0 ? (Math.ceil(nbcols/2)+1)	:1 ) : 2,
-    						md	: nbcols>2? ((Math.ceil(nbcols/2))		> 0 ? (Math.ceil(nbcols/2))		:1 ) : 2,
-    						sm	: nbcols>2? ((Math.ceil(nbcols/2)-1)	> 0 ? (Math.ceil(nbcols/2)-1)	:1 ) : 2,
-    						xs	: 2,
-    						xxs	: 1,
-    					}
+        		$('.wem_nm__vb').children('.wem_nm__vb__item').not('.empty').each(function(i,item){
+        			var $item = $(item);
+    				if ($item.attr('data-content') != 'columns') {
+    					content.push(getItemData($item));
+    					return;
     				}
+    				// a grid sends its items, empty cells excepted
+    				var grid = {type: 'columns', columns: parseInt($item.attr('data-nbcols')) || 2, items: []};
+					if ($item.children('input[id*=field_id]').val())
+						grid.id = $item.children('input[id*=field_id]').val();
+    				$item.children('.wem_nm__vb__item').not('.empty').each(function(j,gridItem){
+    					var data = getItemData($(gridItem));
+    					data.span = parseInt($(gridItem).attr('data-span')) || 1;
+    					data.classes = $(gridItem).children('.wem_nm__vb__item__header').find('.grid-classes').val() || '';
+    					grid.items.push(data);
+    				});
+    				content.push(grid);
         		});
         		console.log(content);
         		fields.content = content;
