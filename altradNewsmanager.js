@@ -364,6 +364,7 @@ app.setupSections = function(){
 	var $nav = $('.wem_nm__nav');
 	var $content = $('.wem_nm__sections');
 	var $actions = $('.wem_nm__actions');
+	var stepStorageKey = 'wem_nm_step_'+$content.children('input[name=id]').val();
 
 	// setup navigation
 	var strNav = `<div class="nav__text"><span class="nav__currentStep">1</span> / <span class="nav__totalStep">${$content.find('.wem_nm__section').length}</span> </div> <div class="nav__gauge">`;
@@ -546,6 +547,8 @@ app.setupSections = function(){
           			// console.log(results);
           			notif_fade[results.status](results.msg);
       				if (results.status == 'success'){
+      					// the reload resets the form on its first step, remember the current one
+      					try{sessionStorage.setItem(stepStorageKey, $content.find('.wem_nm__section.active').attr('data-step'));} catch(e){}
       					setTimeout(function(){
       						window.location.href=results.href;
       					},3000);
@@ -588,6 +591,17 @@ app.setupSections = function(){
 			}
 		}
 	// },1);
+
+	// back on the step the news was saved from
+	var savedStep = null;
+	try{
+		savedStep = sessionStorage.getItem(stepStorageKey);
+		sessionStorage.removeItem(stepStorageKey);
+	} catch(e){}
+	if (savedStep !== null && $content.find('.wem_nm__section[data-step="'+savedStep+'"]').length) {
+		for (var i = 0; i < $content.find('.wem_nm__section').length && $content.find('.wem_nm__section.active').attr('data-step') != savedStep; i++)
+			switchStep('next');
+	}
 
 }
 
